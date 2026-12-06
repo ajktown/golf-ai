@@ -1,6 +1,15 @@
 # golf-ai
 
-A Korean-language, mobile-first golf practice log. Select a club once, then tap the distance and curvature to record each shot. The latest shot has a separate **방금 샷에 뒤땅** button for marking fat contact. Distances are in yards.
+A Korean-language practice log for the driving range. On a 13-inch iPad, shot entry, impact location, launch monitor fields and the save button share one screen in either orientation. History scrolls separately. The panels stack on phones.
+
+Tablet previews · [Landscape](docs/preview/ipad-landscape.png) · [Portrait](docs/preview/ipad-portrait.png)
+
+## At the range
+
+- Select the practice date, floor, club and swing style. For a quick shot, tap carry distance and then curvature. For a detailed shot, enter observations first or open the saved row to edit it. The **샷 저장** button also accepts partial observations.
+- Grade fat and thin strikes at three levels each, or mark solid contact. Tap or drag the impact marker across the clubface from heel to toe and high to low. The arrow keys move the marker. A missing observation stays blank.
+- Record carry and total distance (yd), ball speed (mph), launch and landing angles (degrees), apex (yd), hang time (s), curve and final offline distance (yd). The last two fields have independent left/right controls. Setup, ball position and practice notes are optional.
+- Use **세트** for a group of balls. Record consistency (%), ball count and any available monitor readings, then tap **세트 저장**. A rate-only set, including 0%, is valid. Individual shots and sets have separate day counts.
 
 The React and Hono applications share a TypeScript shot model. Vite builds both into one Cloudflare Worker with static assets and a D1 database.
 
@@ -28,7 +37,7 @@ The UI and API share that URL. Each browser stores its own practice log ID. Clea
 
 ## Shot storage
 
-- `PUT /api/shots/:id` records a shot or adds the fat-contact tag to that shot. Retrying the same shot ID is idempotent.
+- `PUT /api/shots/:id` records a shot or set and accepts corrections. A revision on each new edit keeps delayed retries from replacing a newer observation.
 - `GET /api/shots?date=YYYY-MM-DD` returns that log's shots for the selected local calendar date, newest first.
 
-Both endpoints take the browser's log ID in the `X-Practice-Log` header. The open page keeps unsent shots in browser storage and retries when the connection returns or the page is reopened.
+Both endpoints take the browser's log ID in the `X-Practice-Log` header. The open page keeps unsent entries and edits in browser storage and retries on reconnect or reopen. The second D1 migration preserves the original distance, curvature and ungraded fat flag for existing shots.

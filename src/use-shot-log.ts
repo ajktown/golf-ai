@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isShot, isUuid, localDateOf, type Shot } from "../shared/shot";
+import { isShot, isUuid, type Shot } from "../shared/shot";
 
 export function openLog(): string {
   const key = "golf-ai.log";
@@ -23,26 +23,24 @@ function pendingShots(prefix: string): Shot[] {
 function mergeShots(previous: Shot[], incoming: Shot[]): Shot[] {
   const byId = new Map(previous.map(shot => [shot.id, shot]));
   for (const shot of incoming) {
-    const fat = shot.fat || byId.get(shot.id)?.fat === true;
-    byId.set(shot.id, { ...shot, fat });
+    const prior = byId.get(shot.id);
+    if (!prior || (shot.revision ?? "") > (prior.revision ?? "")) byId.set(shot.id, shot);
+    else if (!prior.revision && !shot.revision && shot.fat) byId.set(shot.id, { ...prior, fat: true });
   }
   return [...byId.values()].sort((a, b) => b.playedAt - a.playedAt || b.id.localeCompare(a.id));
 }
 
-export function useShotLog(logId: string) {
+export function useShotLog(logId: string, date: string) {
   const prefix = `golf-ai.pending.${logId}.`;
   const [shots, setShots] = useState<Shot[]>(() => pendingShots(prefix));
   const [pendingCount, setPendingCount] = useState(() => pendingShots(prefix).length);
-  const [date, setDate] = useState(() => localDateOf(new Date()));
   const [readError, setReadError] = useState(false);
   const [writeError, setWriteError] = useState(false);
   const sending = useRef(false);
 
   const refresh = useCallback(async () => {
-    const today = localDateOf(new Date());
-    setDate(today);
     try {
-      const response = await fetch(`/api/shots?date=${today}`, { headers: { "X-Practice-Log": logId } });
+      const response = await fetch(`/api/shots?date=${date}`, { headers: { "X-Practice-Log": logId } });
       if (!response.ok) throw new Error("Could not load shots");
       const rows: unknown = await response.json();
       if (!Array.isArray(rows) || !rows.every(isShot)) throw new Error("Invalid shot history");
@@ -51,7 +49,7 @@ export function useShotLog(logId: string) {
     } catch {
       setReadError(true);
     }
-  }, [logId]);
+  }, [logId, date]);
 
   const sync = useCallback(async () => {
     if (sending.current) return;
@@ -67,10 +65,15 @@ export function useShotLog(logId: string) {
           body,
         });
         if (!response.ok) throw new Error("Could not save shot");
-        // The tag has its own key so an earlier write from another tab cannot erase it.
         const key = prefix + shot.id;
+        // Each edit has its own key. Only acknowledge revisions included in this upload.
+        for (const stored of Object.keys(localStorage)) {
+          if (stored.startsWith(key + ".r.") && stored.slice((key + ".r.").length) <= (shot.revision ?? "")) {
+            localStorage.removeItem(stored);
+          }
+        }
         localStorage.removeItem(key);
-        if (shot.fat) localStorage.removeItem(key + ".fat");
+        if (shot.fat || shot.revision) localStorage.removeItem(key + ".fat");
         pending = pendingShots(prefix);
         setPendingCount(pending.length);
       }
@@ -96,14 +99,10 @@ export function useShotLog(logId: string) {
       setShots(previous => mergeShots(previous, pending));
       if (!event.newValue) void refresh();
     }
-    const midnight = new Date();
-    midnight.setHours(24, 0, 0, 0);
-    const timer = window.setTimeout(retry, midnight.getTime() - Date.now() + 50);
     window.addEventListener("online", retry);
     window.addEventListener("focus", retry);
     window.addEventListener("storage", onStorage);
     return () => {
-      window.clearTimeout(timer);
       window.removeEventListener("online", retry);
       window.removeEventListener("focus", retry);
       window.removeEventListener("storage", onStorage);
@@ -111,8 +110,8 @@ export function useShotLog(logId: string) {
   }, [date, prefix, refresh, retry]);
 
   function save(shot: Shot) {
-    localStorage.setItem(prefix + shot.id + (shot.fat ? ".fat" : ""), JSON.stringify(shot));
-    setDate(localDateOf(new Date()));
+    const suffix = shot.revision ? ".r." + shot.revision : shot.fat ? ".fat" : "";
+    localStorage.setItem(prefix + shot.id + suffix, JSON.stringify(shot));
     setShots(previous => mergeShots(previous, [shot]));
     setPendingCount(pendingShots(prefix).length);
     void sync();

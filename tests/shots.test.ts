@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import app from "../worker/index.ts";
-import type { Shot } from "../shared/shot.ts";
+import { newRevision, type Shot } from "../shared/shot.ts";
 
 const logId = "00000000-0000-4000-8000-000000000001";
 const otherLog = "00000000-0000-4000-8000-000000000002";
@@ -13,10 +13,13 @@ const shot: Shot = {
   club: "7I", yards: 170, curve: "slightRight", fat: false,
 };
 
-function practice(t: TestContext) {
+function practice(t: TestContext, legacy?: Shot) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(readFileSync(new URL("../migrations/0001_shots.sql", import.meta.url), "utf8"));
+  if (legacy) db.prepare("INSERT INTO shots VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+    logId, legacy.id, legacy.localDate, legacy.playedAt, legacy.club, legacy.yards, legacy.curve, Number(legacy.fat));
+  db.exec(readFileSync(new URL("../migrations/0002_practice_entries.sql", import.meta.url), "utf8"));
   const DB = {
     prepare(sql: string) {
       const stmt = db.prepare(sql);
@@ -69,4 +72,36 @@ test("invalid distances, dates, curves and log identifiers are rejected", async 
   assert.equal((await api.put({ ...shot, curve: "constructor" } as unknown as Shot)).status, 400);
   assert.equal((await api.get("2026-02-31")).status, 400);
   assert.equal((await api.get(shot.localDate, "unknown")).status, 400);
+});
+
+test("migrated shots keep ungraded fat contact and can receive a corrected strike", async t => {
+  const old = { ...shot, fat: true };
+  const api = practice(t, old);
+  assert.deepEqual(await (await api.get()).json(), [old]);
+  const edit: Shot = { ...shot, revision: newRevision(), details: { kind: "shot", contact: 2, strike: { x: 0.8, y: 0.2 } } };
+  assert.equal((await api.put(edit)).status, 204);
+  assert.equal((await api.put(old)).status, 204);
+  assert.deepEqual(await (await api.get()).json(), [edit]);
+});
+
+test("partial sets retain zero consistency and no distance, direction or invented ball count", async t => {
+  const api = practice(t);
+  const set: Shot = { ...shot, yards: null, curve: null, revision: newRevision(), details: { kind: "set", consistency: 0 } };
+  assert.equal((await api.put(set)).status, 204);
+  const full: Shot = { ...set, revision: newRevision(set.revision), details: { ...set.details!, balls: 12,
+    monitor: { total: 168, ballSpeed: 115, launch: 18, apex: 24, hangTime: 4.6, landing: 42, curveYards: -5, offline: 0 } } };
+  assert.equal((await api.put(full)).status, 204);
+  assert.equal((await api.put(set)).status, 204);
+  assert.deepEqual(await (await api.get()).json(), [full]);
+});
+
+test("the capture API validates severity, normalized face coordinates and measured units", async t => {
+  const api = practice(t);
+  const base: Shot = { ...shot, revision: newRevision(), details: { kind: "shot" } };
+  for (const details of [{ contact: 4 }, { strike: { x: 1.2, y: 0.2 } }, { monitor: { hangTime: -1 } },
+    { kind: "set", consistency: 101 }, { balls: 3 }]) {
+    assert.equal((await api.put({ ...base, details: { kind: "shot", ...details } } as Shot)).status, 400);
+  }
+  assert.equal((await api.put({ ...base, yards: null, curve: null })).status, 400);
+  assert.equal((await api.put({ ...base, yards: null, curve: null, details: { kind: "shot", contact: 0 } })).status, 204);
 });
