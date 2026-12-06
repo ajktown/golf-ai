@@ -9,7 +9,8 @@ Tablet previews · [Landscape](docs/preview/ipad-landscape.png) · [Portrait](do
 - Select the practice date, floor, club and swing style. For a quick shot, tap carry distance and then curvature. For a detailed shot, enter observations first or open the saved row to edit it. The **샷 저장** button also accepts partial observations.
 - Grade fat and thin strikes at three levels each, or mark solid contact. Tap or drag the impact marker across the clubface from heel to toe and high to low. The arrow keys move the marker. A missing observation stays blank.
 - Record carry and total distance (yd), ball speed (mph), launch and landing angles (degrees), apex (yd), hang time (s), curve and final offline distance (yd). The last two fields have independent left/right controls. Setup, ball position and practice notes are optional.
-- Use **세트** for a group of balls. Record consistency (%), ball count and any available monitor readings, then tap **세트 저장**. A rate-only set, including 0%, is valid. Individual shots and sets have separate day counts.
+- A first shot starts a set for that practice date, club, swing and floor. After the distance and curve taps, the impact panel targets **방금 샷**. Tap a contact grade or drag the marker to update that shot immediately. Picking the next distance switches the panel to **다음 샷**.
+- To finish, select **세트**, enter any monitor consistency or total ball count and tap **세트 마감**. Open **샷 N구 보기** in history to review its individual shots. The logged-shot count is separate from the number of balls actually hit. You can also save just a set percentage, including 0%, without logging any shots.
 
 The React and Hono applications share a TypeScript shot model. Vite builds both into one Cloudflare Worker with static assets and a D1 database.
 
@@ -31,7 +32,7 @@ From a Wrangler session connected to your Cloudflare account:
 
 1. Run `npx wrangler d1 create golf-ai-shots`. Copy the returned database ID into the existing `DB` binding as `database_id` in `wrangler.jsonc`.
 2. Run `npm run db:remote` to apply the migration.
-3. Run `npm run deploy`. Wrangler prints the HTTPS address on `workers.dev`. Open it on a phone and add it to the home screen for quick access at the range.
+3. Run `npm run deploy`. Wrangler prints the HTTPS address on `workers.dev`. On iPad, open that address in Safari, then choose **Share → Add to Home Screen → Add**. Enable **Open as Web App** if shown. Open Golf AI from its flag icon to start practice.
 
 The UI and API share that URL. Each browser stores its own practice log ID. Clearing site data or switching browsers starts a separate log. For a private deployment, restrict the Worker URL with [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#manage-access-to-workersdev).
 

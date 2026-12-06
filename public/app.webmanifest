@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Golf AI · 연습 기록",
+  "short_name": "Golf AI",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f5ed",
+  "theme_color": "#133e34",
+  "icons": [
+    { "src": "/icons/golf-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/golf-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

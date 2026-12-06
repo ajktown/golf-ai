@@ -19,7 +19,8 @@ app.get("/api/shots", async (c) => {
   if (!isLocalDate(date)) return c.json({ error: "Expected date as YYYY-MM-DD." }, 400);
   const { results } = await c.env.DB.prepare(`
     SELECT payload FROM practice_entries
-    WHERE log_id = ? AND local_date = ? ORDER BY played_at DESC, id DESC
+    WHERE log_id = ? AND local_date = ?
+    ORDER BY COALESCE(payload ->> '$.details.finishedAt', played_at) DESC, id DESC
   `).bind(c.get("logId"), date).all<{ payload: string }>();
   return c.json(results.map(row => JSON.parse(row.payload)));
 });

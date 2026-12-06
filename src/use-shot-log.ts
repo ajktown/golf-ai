@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isShot, isUuid, type Shot } from "../shared/shot";
+import { isShot, isUuid, recordedAt, type Shot } from "../shared/shot";
 
 export function openLog(): string {
   const key = "golf-ai.log";
@@ -27,7 +27,7 @@ function mergeShots(previous: Shot[], incoming: Shot[]): Shot[] {
     if (!prior || (shot.revision ?? "") > (prior.revision ?? "")) byId.set(shot.id, shot);
     else if (!prior.revision && !shot.revision && shot.fat) byId.set(shot.id, { ...prior, fat: true });
   }
-  return [...byId.values()].sort((a, b) => b.playedAt - a.playedAt || b.id.localeCompare(a.id));
+  return [...byId.values()].sort((a, b) => recordedAt(b) - recordedAt(a) || b.id.localeCompare(a.id));
 }
 
 export function useShotLog(logId: string, date: string) {

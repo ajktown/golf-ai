@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import app from "../worker/index.ts";
-import { newRevision, type Shot } from "../shared/shot.ts";
+import { newRevision, recordedAt, type Shot } from "../shared/shot.ts";
+import { openSet, saveNewEntry, setSlot } from "../src/practice-set.ts";
 
 const logId = "00000000-0000-4000-8000-000000000001";
 const otherLog = "00000000-0000-4000-8000-000000000002";
@@ -104,4 +105,37 @@ test("the capture API validates severity, normalized face coordinates and measur
   }
   assert.equal((await api.put({ ...base, yards: null, curve: null })).status, 400);
   assert.equal((await api.put({ ...base, yards: null, curve: null, details: { kind: "shot", contact: 0 } })).status, 204);
+});
+
+test("a finished set links only its recorded shots and accepts out-of-order delivery", async t => {
+  const api = practice(t);
+  const data = new Map<string, string>();
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v),
+    removeItem: (k: string) => data.delete(k) };
+  const saved: Shot[] = [];
+  const save = (s: Shot) => saveNewEntry(storage, logId, s, value => saved.push(value));
+  const first: Shot = { ...shot, details: { kind: "shot", style: "half", floor: "1F" }, revision: newRevision() };
+  save(first);
+  save({ ...first, id: crypto.randomUUID(), playedAt: first.playedAt + 1 });
+  save({ ...first, id: crypto.randomUUID(), club: "PW" });
+  const slot = setSlot(logId, first.localDate, first.club, "half", "1F");
+  const group = openSet(storage, slot)!;
+  assert.equal(saved[0].details?.setId, group.id);
+  assert.equal(saved[1].details?.setId, group.id);
+  assert.notEqual(saved[2].details?.setId, group.id);
+  const closing: Shot = { ...first, id: group.id, playedAt: group.startedAt, yards: null, curve: null,
+    details: { kind: "set", style: "half", floor: "1F", finishedAt: first.playedAt + 20, consistency: 0 } };
+  save(closing);
+  assert.equal(openSet(storage, slot), undefined);
+  save({ ...first, id: crypto.randomUUID(), playedAt: first.playedAt + 30 });
+  const next = openSet(storage, slot)!;
+  assert.notEqual(next.id, group.id);
+  save(closing);
+  assert.equal(openSet(storage, slot)?.id, next.id);
+  for (const item of [...saved].reverse()) assert.equal((await api.put(item)).status, 204);
+  const rows = await (await api.get()).json() as Shot[];
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows.slice(0, 2).map(recordedAt), [first.playedAt + 30, first.playedAt + 20]);
+  assert.equal(rows.filter(s => s.details?.setId === group.id).length, 2);
+  assert.equal(rows.find(s => s.id === group.id)?.details?.balls, undefined);
 });

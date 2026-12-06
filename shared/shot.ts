@@ -57,6 +57,8 @@ export function strikeZone({ x, y }: Strike): string {
 export type Kind = "shot" | "set";
 export interface Details {
   kind: Kind;
+  setId?: string;
+  finishedAt?: number;
   floor?: typeof floors[number];
   style?: keyof typeof styles;
   contact?: number; // -3 (very fat) through 0 (solid) to +3 (very thin)
@@ -80,6 +82,10 @@ export interface Shot {
   revision?: string;
 }
 
+export function recordedAt(shot: Shot): number {
+  return shot.details?.finishedAt ?? shot.playedAt;
+}
+
 export function newRevision(previous = ""): string {
   const time = Math.max(Date.now(), Number(previous.slice(0, 13)) + 1);
   return String(time).padStart(13, "0") + "." + crypto.randomUUID();
@@ -96,6 +102,9 @@ function between(n: unknown, min: number, max: number): n is number {
 
 function validDetails(d: Details): boolean {
   if (!d || typeof d !== "object" || (d.kind !== "shot" && d.kind !== "set")) return false;
+  if (d.setId !== undefined && (d.kind !== "shot" || !isUuid(d.setId))) return false;
+  if (d.finishedAt !== undefined && !(d.kind === "set" && Number.isSafeInteger(d.finishedAt)
+    && between(d.finishedAt, 0, 8640000000000000))) return false;
   if (d.floor !== undefined && !floors.includes(d.floor)) return false;
   if (d.style !== undefined && !Object.hasOwn(styles, d.style)) return false;
   if (d.contact !== undefined && !(between(d.contact, -3, 3) && Number.isInteger(d.contact))) return false;
@@ -137,6 +146,8 @@ export function isShot(value: unknown): value is Shot {
     && (shot.details === undefined
       ? shot.revision === undefined && shot.yards !== null && Number.isInteger(shot.yards) && shot.curve !== null
       : typeof shot.revision === "string" && /^\d{13}\./.test(shot.revision) && isUuid(shot.revision.slice(14))
-        && validDetails(shot.details) && hasResult(shot.yards, shot.curve, shot.details)
+        && validDetails(shot.details)
+        && (shot.details.finishedAt === undefined || shot.details.finishedAt >= shot.playedAt)
+        && (hasResult(shot.yards, shot.curve, shot.details) || shot.details.finishedAt !== undefined)
         && (shot.details.contact === undefined || shot.fat === (shot.details.contact < 0)));
 }
