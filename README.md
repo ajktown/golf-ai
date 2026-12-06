@@ -18,7 +18,9 @@ To check TypeScript and build the React app for production, run `make build`. Bo
 
 GitHub Actions builds the site and publishes `dist/` as the `golf-ai` Cloudflare Worker on each push to `main`. Pull requests targeting `main` build the site and run a Wrangler deployment dry run.
 
-For the first deployment, set up your account's `workers.dev` subdomain in **Workers & Pages** and create an **Edit Cloudflare Workers** API token scoped to that account. [Cloudflare setup guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+For the first deployment, set up your account's `workers.dev` subdomain in **Workers & Pages**.
+
+Open [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens) for that account and select **Create Token**. Under **Permission policies**, open **Custom**, choose **Edit Cloudflare Workers**, and scope the token to the same account. [Cloudflare setup guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 
 In the repository's **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository secrets. [Actions secrets](https://github.com/ajktown/golf-ai/settings/secrets/actions)
 
