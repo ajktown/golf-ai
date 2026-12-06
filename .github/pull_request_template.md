@@ -1,6 +1,6 @@
 # Background
 
-- https://github.com/ajktown/golf-ai/pull/1
+- https://github.com/ajktown/golf-ai/pull/2
 
 ## What's done
 
