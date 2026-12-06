@@ -10,13 +10,13 @@ With Node.js 22.13+ and Make installed, run this from the project root.
 make run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and select a club. Press Ctrl+C to stop the server.
+Open [http://localhost:3000](http://localhost:3000) and select a club to open its shot rating page. Choose a score from 5 (Ideal) to 1 (Really bad). Press Ctrl+C to stop the server.
 
-To check TypeScript and build the React app for production, run `make build`. Both targets install dependencies when needed.
+To check TypeScript and build the Next.js app for production, run `make build`. Both targets install dependencies when needed.
 
 ## Deploy to Cloudflare
 
-GitHub Actions builds the site and publishes `dist/` as the `golf-ai` Cloudflare Worker on each push to `main`. Pull requests targeting `main` build the site and run a Wrangler deployment dry run.
+GitHub Actions builds the site and publishes the static Next.js export in `out/` as the `golf-ai` Cloudflare Worker on each push to `main`. Pull requests targeting `main` build the site and run a Wrangler deployment dry run.
 
 For the first deployment, set up your account's `workers.dev` subdomain in **Workers & Pages** and create an **Edit Cloudflare Workers** API token scoped to that account. [Cloudflare setup guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 
