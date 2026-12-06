@@ -10,7 +10,7 @@ With Node.js 22.13+ and Make installed, run this from the project root.
 make run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see **Hello World!**. Press Ctrl+C to stop the server.
+Open [http://localhost:3000](http://localhost:3000) and select a club. Press Ctrl+C to stop the server.
 
 To check TypeScript and build the React app for production, run `make build`. Both targets install dependencies when needed.
 
